@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="app-version" content="0.2-clean" />
+    <title>九巴實時到站（268C、9）</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&display=swap" rel="stylesheet" />
+
+    <style>
+        :root {
+            --bg-top: #d9ecff;
+            --bg-bottom: #b8d9f5;
+            --card: rgba(255, 255, 255, 0.88);
+            --text: #1a3a52;
+            --muted: #4a6b82;
+            --accent: #2b7cb8;
+            --route-badge: #c41e3a;
+            --border: rgba(43, 124, 184, 0.2);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100vh;
+            font-family: "Noto Sans TC", system-ui, sans-serif;
+            color: var(--text);
+            background: linear-gradient(165deg, var(--bg-top) 0%, var(--bg-bottom) 45%, #a8cfe8 100%);
+            background-attachment: fixed;
+        }
+        .wrap {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: clamp(1.5rem, 5vw, 3rem) 1.25rem;
+        }
+        header { text-align: center; margin-bottom: 1.25rem; }
+        h1 {
+            font-size: clamp(1.35rem, 3.8vw, 1.85rem);
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .route-no {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 3rem;
+            padding: 0.2rem 0.55rem;
+            background: var(--route-badge);
+            color: #fff;
+            font-size: 0.95em;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+        .subtitle { color: var(--muted); font-size: 0.95rem; font-weight: 400; }
+        .route-pick {
+            display: flex;
+            justify-content: center;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+            margin-top: 0.85rem;
+        }
+        .route-pick button {
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 0.4rem 0.95rem;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.65);
+            color: var(--muted);
+            cursor: pointer;
+        }
+        .route-pick button[aria-selected="true"] {
+            background: rgba(43, 124, 184, 0.2);
+            color: var(--accent);
+            border-color: rgba(43, 124, 184, 0.45);
+        }
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 1.5rem 1.25rem;
+            box-shadow: 0 8px 32px rgba(30, 80, 120, 0.12);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+        .card + .card { margin-top: 1rem; }
+        .eta-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .eta-meta { font-size: 0.8rem; color: var(--muted); }
+        .btn {
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 500;
+            padding: 0.45rem 0.9rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--accent);
+            cursor: pointer;
+        }
+        .btn:hover { background: rgba(43, 124, 184, 0.08); }
+        .tabs {
+            display: flex;
+            gap: 0.35rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+        .tab {
+            flex: 1;
+            text-align: center;
+            padding: 0.55rem 0.5rem;
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: var(--muted);
+            background: transparent;
+            border: none;
+            border-radius: 8px 8px 0 0;
+            cursor: pointer;
+        }
+        .tab[aria-selected="true"] {
+            color: var(--accent);
+            background: rgba(43, 124, 184, 0.1);
+        }
+        .panel[hidden] { display: none !important; }
+        .eta-table-wrap { overflow-x: auto; margin: 0 -0.25rem; }
+        table.eta {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.82rem;
+        }
+        table.eta th, table.eta td {
+            padding: 0.5rem 0.4rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+        table.eta th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+        table.eta .seq { width: 2rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+        table.eta .stop-name { font-weight: 500; }
+        .eta-times { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; }
+        .eta-chip {
+            display: inline-flex;
+            flex-direction: column;
+            gap: 0.1rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .eta-chip time { font-weight: 600; color: var(--text); }
+        .eta-chip .rmk { font-size: 0.72rem; color: var(--muted); max-width: 5.5rem; line-height: 1.2; }
+        .status-msg {
+            text-align: center;
+            padding: 2rem 1rem;
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+        .status-msg.error { color: #b00020; }
+        footer {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.75rem;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+        footer a { color: var(--accent); text-decoration: none; }
+        footer a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <header>
+            <h1><span class="route-no" id="hdr-badge">268C</span> <span>九巴實時到站</span></h1>
+            <p class="subtitle" id="hdr-sub">朗屏站 ↔ 觀塘碼頭</p>
+            <div class="route-pick" role="tablist" aria-label="選擇路線">
+                <button type="button" id="pick-268c" aria-selected="true">268C</button>
+                <button type="button" id="pick-9" aria-selected="false">9</button>
+            </div>
+        </header>
+
+        <section class="card" id="eta-section" aria-live="polite">
+            <div class="eta-toolbar">
+                <div class="eta-meta">資料更新：<span id="eta-updated">—</span></div>
+                <button type="button" class="btn" id="btn-refresh">重新整理</button>
+            </div>
+            <div class="tabs" role="tablist">
+                <button type="button" class="tab" role="tab" id="tab-o" aria-selected="true" aria-controls="panel-o"></button>
+                <button type="button" class="tab" role="tab" id="tab-i" aria-selected="false" aria-controls="panel-i"></button>
+            </div>
+            <div id="panel-o" class="panel" role="tabpanel" aria-labelledby="tab-o">
+                <p class="status-msg">載入實時到站資料中…</p>
+            </div>
+            <div id="panel-i" class="panel" hidden role="tabpanel" aria-labelledby="tab-i">
+                <p class="status-msg">載入實時到站資料中…</p>
+            </div>
+        </section>
+
+        <footer>
+            <p>即時到站資料來源：<a href="https://data.gov.hk/tc-data/dataset/hk-td-tis_21-etakmb" target="_blank" rel="noopener noreferrer">data.gov.hk（九龍巴士及龍運巴士路線實時到站數據）</a></p>
+            <p>API：<code style="font-size: 0.85em">data.etabus.gov.hk</code></p>
+            <p class="footer-version" id="footer-version"></p>
+        </footer>
+    </div>
+
+    <script>
+        (function () {
+            const APP_VERSION = "0.2-clean";
+            const API = "https://data.etabus.gov.hk/v1/transport/kmb";
+            const DIR_O = "O";
+            const DIR_I = "I";
+            const REFRESH_MS = 60 * 1000;
+
+            const ROUTES = [
+                { id: "268C", serviceType: "1", badge: "268C", sub: "朗屏站 ↔ 觀塘碼頭", tabO: "往觀塘碼頭", tabI: "往朗屏站" },
+                { id: "9", serviceType: "1", badge: "9", sub: "彩福 ↔ 尖沙咀東(麼地道)", tabO: "往尖沙咀東(麼地道)", tabI: "往彩福" }
+            ];
+
+            const byId = (id) => document.getElementById(id);
+            const hdrBadge = byId("hdr-badge");
+            const hdrSub = byId("hdr-sub");
+            const elUpdated = byId("eta-updated");
+            const btnRefresh = byId("btn-refresh");
+            const panelO = byId("panel-o");
+            const panelI = byId("panel-i");
+            const tabO = byId("tab-o");
+            const tabI = byId("tab-i");
+            const pick268c = byId("pick-268c");
+            const pick9 = byId("pick-9");
+            const footerVersion = byId("footer-version");
+
+            let current = ROUTES[0];
+            const stopCache = Object.create(null);
+            let timer = null;
+            let lastRefreshData = null;
+
+            function routeByPickId(pickId) {
+                return ROUTES.find(r => r.id === pickId) || ROUTES[0];
+            }
+
+            async function fetchJson(url) {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                const j = await res.json();
+                if (j.code && j.message) throw new Error(j.message);
+                return j;
+            }
+
+            async function loadStopNames(routeCfg) {
+                const key = routeCfg.id;
+                if (stopCache[key]) return stopCache[key];
+
+                const r = routeCfg.id;
+                const st = routeCfg.serviceType;
+                const [outRes, inRes] = await Promise.all([
+                    fetchJson(`${API}/route-stop/${r}/outbound/${st}`),
+                    fetchJson(`${API}/route-stop/${r}/inbound/${st}`)
+                ]);
+
+                const ids = new Set();
+                outRes.data.forEach(row => ids.add(row.stop));
+                inRes.data.forEach(row => ids.add(row.stop));
+
+                const nameMap = {};
+                await Promise.all([...ids].map(async id => {
+                    const s = await fetchJson(`${API}/stop/${id}`);
+                    nameMap[id] = {
+                        name: s.data.name_tc || s.data.name_en || id
+                    };
+                }));
+
+                const mapO = {}, mapI = {};
+                outRes.data.forEach(row => {
+                    mapO[Number(row.seq)] = { stopId: row.stop, name: nameMap[row.stop].name };
+                });
+                inRes.data.forEach(row => {
+                    mapI[Number(row.seq)] = { stopId: row.stop, name: nameMap[row.stop].name };
+                });
+
+                stopCache[key] = { O: mapO, I: mapI };
+                return stopCache[key];
+            }
+
+            function fmtClock(iso) {
+                if (!iso) return "—";
+                const d = new Date(iso);
+                if (Number.isNaN(d.getTime())) return "—";
+                return d.toLocaleTimeString("zh-HK", { hour: "2-digit", minute: "2-digit", hour12: false });
+            }
+
+            function groupEtas(rows, dir) {
+                const bySeq = {};
+                for (const row of rows) {
+                    if (row.dir !== dir) continue;
+                    const seq = row.seq;
+                    if (!bySeq[seq]) bySeq[seq] = [];
+                    bySeq[seq].push(row);
+                }
+                Object.keys(bySeq).forEach(seq => {
+                    bySeq[seq].sort((a, b) => a.eta_seq - b.eta_seq);
+                });
+                return bySeq;
+            }
+
+            function renderTable(stopMap, etaBySeq) {
+                const seqs = Object.keys(stopMap).map(Number).sort((a, b) => a - b);
+                const rowsHtml = seqs.map(seq => {
+                    const stop = stopMap[seq];
+                    const etas = etaBySeq[seq] || [];
+                    const chips = etas.slice(0, 3).map(e => {
+                        const rmk = (e.rmk_tc || "").trim();
+                        return `<span class="eta-chip"><time>${fmtClock(e.eta)}</time>${rmk ? `<span class="rmk">${rmk}</span>` : ""}</span>`;
+                    }).join("");
+
+                    return `<tr>
+                        <td class="seq">${seq}</td>
+                        <td class="stop-name">${stop ? stop.name : "—"}</td>
+                        <td><div class="eta-times">${chips || '<span class="eta-chip"><time>—</time></span>'}</div></td>
+                    </tr>`;
+                }).join("");
+
+                return `<div class="eta-table-wrap"><table class="eta">
+                    <thead><tr><th class="seq">#</th><th>站名</th><th>預計到站（最多三班）</th></tr></thead>
+                    <tbody>${rowsHtml}</tbody></table></div>`;
+            }
+
+            function setLoadingPanels() {
+                const msg = '<p class="status-msg">載入實時到站資料中…</p>';
+                panelO.innerHTML = msg;
+                panelI.innerHTML = msg;
+            }
+
+            async function refresh() {
+                const routeCfg = current;
+                btnRefresh.disabled = true;
+                try {
+                    const [names, etaRes] = await Promise.all([
+                        loadStopNames(routeCfg),
+                        fetchJson(`${API}/route-eta/${routeCfg.id}/${routeCfg.serviceType}`)
+                    ]);
+
+                    const rows = etaRes.data || [];
+                    const ts = etaRes.generated_timestamp || "";
+                    elUpdated.textContent = ts ? new Date(ts).toLocaleString("zh-HK", { hour12: false }) : "—";
+
+                    const etaO = groupEtas(rows, DIR_O);
+                    const etaI = groupEtas(rows, DIR_I);
+
+                    lastRefreshData = { names, rows };
+                    panelO.innerHTML = renderTable(names.O, etaO);
+                    panelI.innerHTML = renderTable(names.I, etaI);
+                } catch (e) {
+                    const err = `<p class="status-msg error">無法載入資料：${e.message || e}</p>`;
+                    panelO.innerHTML = err;
+                    panelI.innerHTML = err;
+                    elUpdated.textContent = "—";
+                } finally {
+                    btnRefresh.disabled = false;
+                }
+            }
+
+            function tabActivate(which) {
+                const showO = which === "o";
+                tabO.setAttribute("aria-selected", showO);
+                tabI.setAttribute("aria-selected", !showO);
+                panelO.hidden = !showO;
+                panelI.hidden = showO;
+            }
+
+            function selectRoute(routeCfg) {
+                current = routeCfg;
+                pick268c.setAttribute("aria-selected", routeCfg.id === "268C");
+                pick9.setAttribute("aria-selected", routeCfg.id === "9");
+                document.title = "九巴 " + routeCfg.badge + "｜實時到站";
+                hdrBadge.textContent = routeCfg.badge;
+                hdrSub.textContent = routeCfg.sub;
+                tabO.textContent = routeCfg.tabO;
+                tabI.textContent = routeCfg.tabI;
+                setLoadingPanels();
+                tabActivate("o");
+                refresh();
+            }
+
+            // 事件綁定
+            tabO.addEventListener("click", () => tabActivate("o"));
+            tabI.addEventListener("click", () => tabActivate("i"));
+            btnRefresh.addEventListener("click", refresh);
+            pick268c.addEventListener("click", () => selectRoute(routeByPickId("268C")));
+            pick9.addEventListener("click", () => selectRoute(routeByPickId("9")));
+
+            // 初始化
+            footerVersion.textContent = "頁面版本 V" + APP_VERSION;
+            tabO.textContent = current.tabO;
+            tabI.textContent = current.tabI;
+            refresh();
+            timer = setInterval(refresh, REFRESH_MS);
+        })();
+    </script>
+</body>
+</html>
